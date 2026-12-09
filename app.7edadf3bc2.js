@@ -5305,12 +5305,21 @@ function porRubro(A,C,LL,H){H=H??hoyN();const xa=H-perdAl(LL,H);const man=C.real
     const ri=m.ini||(se.find(p=>p.v>0)||{}).f||null;
     const rf=m.fin||(tot2>0&&real>=0.999?((se.find(p=>p.v>=tot2*0.999)||{}).f||nd(H)):null);
     let piA=pi;while(piA<pi+400&&piA-perdAl(LL,piA)<pi)piA++;const difI=ri?Math.round(dn(ri)-piA):null;
+    const RI=r.items||[];const conT=T.length===RI.length&&RI.length>1;
+    const det=RI.map((it,i)=>{const t=conT?T[i]:null;const rl=it.cant>0?Math.min(1,it.ej/it.cant):0;const o={id:it.id,n:it.n,desc:it.desc,unidad:it.unidad,cant:it.cant,ej:it.ej,real:rl,excl:!!IX[it.id]};
+      if(!t)return o;const a=dn(t.d),b=dn(t.h);let aA=a;while(aA<a+400&&aA-perdAl(LL,aA)<a)aA++;const db=frac(t,xa);let at=0,es;
+      if(o.excl)es='excl';else if(rl>=0.999)es='term';else if(rl<=0&&db<=0)es='nada';else{let y=a-1;if(rl>0)while(y<b+400&&frac(t,y)<rl-1e-9)y++;at=Math.round(xa-y);es=at>7?'mal':at<-7?'bien':'ok'}
+      return{...o,pi:a,pf:b,piA:aA,deb:db,atr:at,est:es}});
     let atr=0,est;
     if(EX[r.k]||tot2<=0){est='excl'}
     else if(rf){atr=Math.round(dn(rf)-(pf+perdAl(LL,dn(rf))));est='term'}
     else if(real<=0&&deb<=0){est='nada'}
     else{let y=pi-1;if(real>0)while(y<pf+400&&pd(y)<real-1e-9)y++;atr=Math.round(xa-y);est=atr>7?'mal':atr<-7?'bien':'ok'}
-    return{k:r.k,nombre:String(r.nombre).replace(/^\d+[.)]?\s*/,''),tot:r.tot,real,deb,pi,pf,piA,difI,ri,rf,atr,est,man:!!(m.ini||m.fin),nx,items:r.items||[]}})}
+    return{k:r.k,nombre:String(r.nombre).replace(/^\d+[.)]?\s*/,''),tot:r.tot,real,deb,pi,pf,piA,difI,det,conT,ri,rf,atr,est,man:!!(m.ini||m.fin),nx,items:r.items||[]}})}
+function vDet(x){const sitI=d=>d.est==='mal'?['mal',`${d.atr} días atrasado`]:d.est==='ok'?['ok','En tiempo']:d.est==='bien'?['bien',`${-d.atr} días adelantado`]:d.est==='term'?['ok','Terminado']:d.est==='nada'?['nada','Todavía no le toca']:d.est==='excl'?['nada','No se cuenta']:['nada','—'];
+  const ord={mal:0,ok:1,bien:2,term:3,nada:4,excl:5};const L=x.det.slice().sort((a,b)=>x.conT?(ord[a.est]-ord[b.est]||(a.est==='mal'?b.atr-a.atr:a.pi-b.pi)):0);
+  return L.map(d=>{const st=sitI(d);return `<tr class="cr-ir"><td class="rn"><span class="sub">${esc(d.n||'')}</span> ${esc(d.desc||'')}</td><td class="num rp" data-l="Plan">${d.pi!=null?`Inicio <b>${fdm(nd(d.pi))}</b> → ${fdm(nd(d.pf))}${d.piA>d.pi?`<div class="sub">con la lluvia: ${fdm(nd(d.piA))}</div>`:''}`:'<span class="sub">sin fecha propia</span>'}</td>
+    <td class="num rr" data-l="Hecho">${String(Math.round(d.ej*100)/100).replace('.',',')} de ${String(d.cant).replace('.',',')} ${esc(d.unidad||'')}</td><td class="n rd" data-l="Debería">${d.deb!=null?pct(d.deb):'—'}</td><td class="n rv" data-l="Va"><b>${pct(d.real)}</b></td><td class="rs">${d.est?`<span class="cr-st ${st[0]}">${st[1]}</span>`:''}</td>${window.CLI?'':'<td class="rb"></td>'}</tr>`}).join('')+(x.conT?'':`<tr class="cr-ir"><td colspan="7" class="sub">El cronograma de este rubro no tiene fechas por ítem: se muestra solo cuánto va de cada uno.</td></tr>`)}
 function resRub(L){const act=L.filter(x=>x.est==='mal'||x.est==='ok'||x.est==='bien');const w=x=>x.pf-x.pi+1;const sw=act.reduce((s,x)=>s+w(x),0);
   const prom=act.length?Math.round(act.reduce((s,x)=>s+x.atr,0)/act.length):0;const atr=L.filter(x=>x.est==='mal').sort((a,b)=>b.atr-a.atr);
   return{prom,act:act.length,atr,term:L.filter(x=>x.est==='term').length,tot:L.filter(x=>x.est!=='excl').length,excl:L.filter(x=>x.est==='excl').length}}
@@ -5367,7 +5376,7 @@ function html(){const X=ctx();if(!X)return '<p class="sub">Cargá primero el pre
   const ordE={mal:0,ok:1,bien:2,term:3,nada:4,excl:5};
   const filasR=RL.slice().sort((a,b)=>ordE[a.est]-ordE[b.est]||(a.est==='mal'?b.atr-a.atr:a.pi-b.pi)).map(x=>{
     const sit=x.est==='mal'?['mal',`${x.atr} días atrasado`]:x.est==='ok'?['ok','En tiempo']:x.est==='bien'?['bien',`${-x.atr} días adelantado`]:x.est==='nada'?['nada','Todavía no le toca']:x.est==='excl'?['nada','No se cuenta']:x.atr>7?['mal',`Terminó ${x.atr} días tarde`]:x.atr<-7?['bien',`Terminó ${-x.atr} días antes`]:['ok','Terminó a tiempo'];
-    return `<tr class="${x.est==='excl'?'cr-rx':''}"><td class="rn"><b>${esc(x.nombre)}</b>${x.nx&&x.est!=='excl'?`<div class="sub">${x.nx} ítem${x.nx>1?'s':''} no se ejecuta${x.nx>1?'n':''}</div>`:''}</td><td class="num rp" data-l="Plan">Inicio <b>${fdm(nd(x.pi))}</b> → ${fdm(nd(x.pf))}${x.piA>x.pi?`<div class="sub">con la lluvia: inicio ${fdm(nd(x.piA))}</div>`:''}</td><td class="num rr" data-l="Real">${x.ri?`Inicio <b>${fdm(x.ri)}</b> → ${x.rf?fdm(x.rf):'…'}`:x.deb>0?'<b class="cr-tarde">Todavía no empezó</b>':'—'}${x.man?' <span class="sub" title="Fechas cargadas a mano">✎</span>':''}${x.difI!=null&&Math.abs(x.difI)>3?`<div class="sub ${x.difI>0?'cr-tarde':''}">${x.difI>0?'arrancó '+x.difI+' días tarde':'arrancó '+(-x.difI)+' días antes'}</div>`:x.difI!=null?'<div class="sub">arrancó a tiempo</div>':!x.ri&&x.deb>0&&!window.CLI?'':''}</td><td class="n rd" data-l="Debería">${pct(x.deb)}</td><td class="n rv" data-l="Va"><b>${pct(x.real)}</b></td><td class="rs"><span class="cr-st ${sit[0]}">${sit[1]}</span></td>${window.CLI?'':`<td class="rb"><button class="btn sm ghost" data-cr="rreal" data-k="${esc(String(x.k))}">Ajustar</button></td>`}</tr>`}).join('');
+    return `<tr class="${x.est==='excl'?'cr-rx':''}"><td class="rn"><b>${esc(x.nombre)}</b>${x.det&&x.det.length>1?`<div><button type="button" class="lnk cr-dbtn" data-cr="rdet" data-k="${esc(String(x.k))}" aria-expanded="${CR.det===String(x.k)}">${CR.det===String(x.k)?'Ocultar ítems':'Ver los '+x.det.length+' ítems'}</button></div>`:''}${x.nx&&x.est!=='excl'?`<div class="sub">${x.nx} ítem${x.nx>1?'s':''} no se ejecuta${x.nx>1?'n':''}</div>`:''}</td><td class="num rp" data-l="Plan">Inicio <b>${fdm(nd(x.pi))}</b> → ${fdm(nd(x.pf))}${x.piA>x.pi?`<div class="sub">con la lluvia: inicio ${fdm(nd(x.piA))}</div>`:''}</td><td class="num rr" data-l="Real">${x.ri?`Inicio <b>${fdm(x.ri)}</b> → ${x.rf?fdm(x.rf):'…'}`:x.deb>0?'<b class="cr-tarde">Todavía no empezó</b>':'—'}${x.man?' <span class="sub" title="Fechas cargadas a mano">✎</span>':''}${x.difI!=null&&Math.abs(x.difI)>3?`<div class="sub ${x.difI>0?'cr-tarde':''}">${x.difI>0?'arrancó '+x.difI+' días tarde':'arrancó '+(-x.difI)+' días antes'}</div>`:x.difI!=null?'<div class="sub">arrancó a tiempo</div>':!x.ri&&x.deb>0&&!window.CLI?'':''}</td><td class="n rd" data-l="Debería">${pct(x.deb)}</td><td class="n rv" data-l="Va"><b>${pct(x.real)}</b></td><td class="rs"><span class="cr-st ${sit[0]}">${sit[1]}</span></td>${window.CLI?'':`<td class="rb"><button class="btn sm ghost" data-cr="rreal" data-k="${esc(String(x.k))}">Ajustar</button></td>`}</tr>${CR.det===String(x.k)?vDet(x):''}`}).join('');
   const secR=`<section class="panel cr-box"><div class="cr-bh"><h3>Atraso por rubro</h3><span class="sub">Avance físico de cada rubro (cantidades certificadas a contratistas) contra sus semanas del cronograma${perd>0?' · corrido por la lluvia':''}</span></div>
      <div class="tw"><table class="cr-tm cr-rt"><thead><tr><th>Rubro</th><th>Plan</th><th>Real</th><th class="n">Debería</th><th class="n">Va</th><th>Situación</th>${window.CLI?'':'<th></th>'}</tr></thead><tbody>${filasR||'<tr><td colspan="7" class="sub">Ningún rubro tiene fechas en el cronograma.</td></tr>'}</tbody></table></div></section>${vRReal(RL,C)}`;
   return `<div class="cr">
@@ -5505,6 +5514,7 @@ function mount(){const el=document.getElementById('crono-root');if(el)el.innerHT
 document.addEventListener('click',e=>{const t=e.target.closest('[data-cr]');if(!t||!document.getElementById('crono-root'))return;const X=ctx();if(!X)return;const a=t.dataset.cr;
   if(a==='mes'){CR.mes=t.dataset.v;return mount()}
   if(a==='metodo'){const C=JSON.parse(JSON.stringify(X.C));C.metodo=t.dataset.v;guardar(X,C);toast(t.dataset.v==='plata'?'El atraso se mide por plata':'El atraso se mide por el avance de cada rubro');return mount()}
+  if(a==='rdet'){CR.det=CR.det===t.dataset.k?null:t.dataset.k;return mount()}
   if(a==='rreal'){CR.rEd=t.dataset.k;return mount()}
   if(a==='notas-ab'){CR.notasAb=!CR.notasAb;return mount()}
   if(a==='dbx-on'){return window.DBX&&window.DBX.conectar()}
@@ -5598,7 +5608,7 @@ const css=document.createElement('style');css.textContent=`
 .cr-fq{position:relative;aspect-ratio:1;border-radius:8px;overflow:hidden}.cr-fq button{position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:99px;border:0;background:rgb(0 0 0/.6);color:#fff;font-size:12px;cursor:pointer}
 .lnk{background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit}
 .cr-met{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.cr-rt td{vertical-align:middle}.cr-tarde{color:var(--bad,#c0392b)}.cr-rt td.rn{white-space:normal!important;min-width:150px;max-width:260px}.cr-rt td:first-child b{font-size:13.5px}.cr-rt td.num{white-space:nowrap;font-size:13px}.cr-rt .cr-st{white-space:nowrap;display:inline-block}.cr-st.nada{color:var(--muted)}
+.cr-rt td{vertical-align:middle}.cr-ir td{background:var(--chip);font-size:13px}@media (max-width:760px){.cr-rt tr.cr-ir{background:var(--chip);border-radius:10px;margin:6px 0 6px 12px;padding:10px 12px!important}.cr-rt tr.cr-ir td{background:none!important;padding-left:0!important}}.cr-ir td.rn{padding-left:22px!important}.cr-dbtn{font-size:12.5px;margin-top:3px}.cr-tarde{color:var(--bad,#c0392b)}.cr-rt td.rn{white-space:normal!important;min-width:150px;max-width:260px}.cr-rt td:first-child b{font-size:13.5px}.cr-rt td.num{white-space:nowrap;font-size:13px}.cr-rt .cr-st{white-space:nowrap;display:inline-block}.cr-st.nada{color:var(--muted)}
 @media (max-width:760px){.cr-rt thead{display:none}.cr-rt,.cr-rt tbody{display:block}
 .cr-rt tr{display:grid;grid-template-columns:1fr auto;grid-template-areas:"n s" "p p" "r r" "d d" "b b";gap:3px 10px;padding:11px 2px;border-bottom:1px solid var(--line)}
 .cr-rt td{display:block;padding:0!important;border:0!important;text-align:left!important}.cr-rt td.rn{grid-area:n;max-width:none;min-width:0}.cr-rt td.rs{grid-area:s;align-self:start}
@@ -5773,11 +5783,11 @@ function pintar(){const el=document.getElementById('fo-root');if(el){const ch=el
 async function cargar(oid,forzar){if(FO.oid===oid&&!forzar&&!FO.cargando){pintar();return}
   if(FO.oid!==oid){FO.dia=null;FO.edN=null;FO.sub=null;FO.notasOk=false}
   FO.oid=oid;FO.cargando=true;if(!forzar){FO.lista=[];FO.notas=[]}pintar();
-  try{const[L,N]=await Promise.all([listar(oid),listarN(oid).catch(()=>[])]);if(FO.oid!==oid)return;FO.lista=L;FO.notas=N;FO.notasOk=true;await firmar(L.slice(0,60).flatMap(f=>[f.thumb,f.path]))}catch(e){aviso('No se pudo cargar el día a día')}
+  try{const[L,N]=await Promise.all([listar(oid),listarN(oid).catch(()=>[])]);if(FO.oid!==oid)return;FO.lista=L;FO.notas=N;FO.notasOk=true;FO.fallo=null;await firmar(L.slice(0,60).flatMap(f=>[f.thumb,f.path]))}catch(e){FO.fallo=oid;aviso('No se pudo cargar el día a día')}
   FO.cargando=false;pintar()}
 window.FOTOS={html:()=>'<div id="fo-root"></div>',montar:()=>{const o=window.ASIS_OBRA&&window.ASIS_OBRA();if(!o)return;setTimeout(()=>cargar(o.id),0)},cargar};
 /* el cronograma y la ventana de avance leen el mismo diario */
-window.DIARIO={lista:oid=>FO.oid===oid&&FO.notasOk?FO.notas:null,asegurar:(oid,cb)=>{if(FO.oid===oid&&FO.notasOk)return;FO.avisar=[cb];cargar(oid)}};
+window.DIARIO={lista:oid=>FO.oid===oid&&FO.notasOk?FO.notas:null,asegurar:(oid,cb)=>{if(FO.oid===oid&&(FO.notasOk||FO.cargando||FO.fallo===oid))return;FO.avisar=[cb];cargar(oid)}};
 
 document.addEventListener('change',async e=>{const t=e.target;if(!t||(t.id!=='fo-file'&&t.id!=='fo-cam'))return;
   try{const todos=[...(t.files||[])];
