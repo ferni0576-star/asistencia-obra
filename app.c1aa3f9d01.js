@@ -5304,12 +5304,13 @@ function porRubro(A,C,LL,H){H=H??hoyN();const xa=H-perdAl(LL,H);const man=C.real
     const real=tot2>0?Math.min(1,ej2/tot2):0,deb=pd(xa);const se=(r.serie||[]).filter(p=>dn(p.f)<=H);const m=man[r.k]||{};
     const ri=m.ini||(se.find(p=>p.v>0)||{}).f||null;
     const rf=m.fin||(tot2>0&&real>=0.999?((se.find(p=>p.v>=tot2*0.999)||{}).f||nd(H)):null);
+    let piA=pi;while(piA<pi+400&&piA-perdAl(LL,piA)<pi)piA++;const difI=ri?Math.round(dn(ri)-piA):null;
     let atr=0,est;
     if(EX[r.k]||tot2<=0){est='excl'}
     else if(rf){atr=Math.round(dn(rf)-(pf+perdAl(LL,dn(rf))));est='term'}
     else if(real<=0&&deb<=0){est='nada'}
     else{let y=pi-1;if(real>0)while(y<pf+400&&pd(y)<real-1e-9)y++;atr=Math.round(xa-y);est=atr>7?'mal':atr<-7?'bien':'ok'}
-    return{k:r.k,nombre:String(r.nombre).replace(/^\d+[.)]?\s*/,''),tot:r.tot,real,deb,pi,pf,ri,rf,atr,est,man:!!(m.ini||m.fin),nx,items:r.items||[]}})}
+    return{k:r.k,nombre:String(r.nombre).replace(/^\d+[.)]?\s*/,''),tot:r.tot,real,deb,pi,pf,piA,difI,ri,rf,atr,est,man:!!(m.ini||m.fin),nx,items:r.items||[]}})}
 function resRub(L){const act=L.filter(x=>x.est==='mal'||x.est==='ok'||x.est==='bien');const w=x=>x.pf-x.pi+1;const sw=act.reduce((s,x)=>s+w(x),0);
   const prom=act.length?Math.round(act.reduce((s,x)=>s+x.atr,0)/act.length):0;const atr=L.filter(x=>x.est==='mal').sort((a,b)=>b.atr-a.atr);
   return{prom,act:act.length,atr,term:L.filter(x=>x.est==='term').length,tot:L.filter(x=>x.est!=='excl').length,excl:L.filter(x=>x.est==='excl').length}}
@@ -5366,7 +5367,7 @@ function html(){const X=ctx();if(!X)return '<p class="sub">Cargá primero el pre
   const ordE={mal:0,ok:1,bien:2,term:3,nada:4,excl:5};
   const filasR=RL.slice().sort((a,b)=>ordE[a.est]-ordE[b.est]||(a.est==='mal'?b.atr-a.atr:a.pi-b.pi)).map(x=>{
     const sit=x.est==='mal'?['mal',`${x.atr} días atrasado`]:x.est==='ok'?['ok','En tiempo']:x.est==='bien'?['bien',`${-x.atr} días adelantado`]:x.est==='nada'?['nada','Todavía no le toca']:x.est==='excl'?['nada','No se cuenta']:x.atr>7?['mal',`Terminó ${x.atr} días tarde`]:x.atr<-7?['bien',`Terminó ${-x.atr} días antes`]:['ok','Terminó a tiempo'];
-    return `<tr class="${x.est==='excl'?'cr-rx':''}"><td class="rn"><b>${esc(x.nombre)}</b>${x.nx&&x.est!=='excl'?`<div class="sub">${x.nx} ítem${x.nx>1?'s':''} no se ejecuta${x.nx>1?'n':''}</div>`:''}</td><td class="num rp" data-l="Plan">${fdm(nd(x.pi))} → ${fdm(nd(x.pf))}</td><td class="num rr" data-l="Real">${x.ri?`${fdm(x.ri)} → ${x.rf?fdm(x.rf):'…'}`:'—'}${x.man?' <span class="sub" title="Fechas cargadas a mano">✎</span>':''}</td><td class="n rd" data-l="Debería">${pct(x.deb)}</td><td class="n rv" data-l="Va"><b>${pct(x.real)}</b></td><td class="rs"><span class="cr-st ${sit[0]}">${sit[1]}</span></td>${window.CLI?'':`<td class="rb"><button class="btn sm ghost" data-cr="rreal" data-k="${esc(String(x.k))}">Ajustar</button></td>`}</tr>`}).join('');
+    return `<tr class="${x.est==='excl'?'cr-rx':''}"><td class="rn"><b>${esc(x.nombre)}</b>${x.nx&&x.est!=='excl'?`<div class="sub">${x.nx} ítem${x.nx>1?'s':''} no se ejecuta${x.nx>1?'n':''}</div>`:''}</td><td class="num rp" data-l="Plan">Inicio <b>${fdm(nd(x.pi))}</b> → ${fdm(nd(x.pf))}${x.piA>x.pi?`<div class="sub">con la lluvia: inicio ${fdm(nd(x.piA))}</div>`:''}</td><td class="num rr" data-l="Real">${x.ri?`Inicio <b>${fdm(x.ri)}</b> → ${x.rf?fdm(x.rf):'…'}`:x.deb>0?'<b class="cr-tarde">Todavía no empezó</b>':'—'}${x.man?' <span class="sub" title="Fechas cargadas a mano">✎</span>':''}${x.difI!=null&&Math.abs(x.difI)>3?`<div class="sub ${x.difI>0?'cr-tarde':''}">${x.difI>0?'arrancó '+x.difI+' días tarde':'arrancó '+(-x.difI)+' días antes'}</div>`:x.difI!=null?'<div class="sub">arrancó a tiempo</div>':!x.ri&&x.deb>0&&!window.CLI?'':''}</td><td class="n rd" data-l="Debería">${pct(x.deb)}</td><td class="n rv" data-l="Va"><b>${pct(x.real)}</b></td><td class="rs"><span class="cr-st ${sit[0]}">${sit[1]}</span></td>${window.CLI?'':`<td class="rb"><button class="btn sm ghost" data-cr="rreal" data-k="${esc(String(x.k))}">Ajustar</button></td>`}</tr>`}).join('');
   const secR=`<section class="panel cr-box"><div class="cr-bh"><h3>Atraso por rubro</h3><span class="sub">Avance físico de cada rubro (cantidades certificadas a contratistas) contra sus semanas del cronograma${perd>0?' · corrido por la lluvia':''}</span></div>
      <div class="tw"><table class="cr-tm cr-rt"><thead><tr><th>Rubro</th><th>Plan</th><th>Real</th><th class="n">Debería</th><th class="n">Va</th><th>Situación</th>${window.CLI?'':'<th></th>'}</tr></thead><tbody>${filasR||'<tr><td colspan="7" class="sub">Ningún rubro tiene fechas en el cronograma.</td></tr>'}</tbody></table></div></section>${vRReal(RL,C)}`;
   return `<div class="cr">
@@ -5597,7 +5598,7 @@ const css=document.createElement('style');css.textContent=`
 .cr-fq{position:relative;aspect-ratio:1;border-radius:8px;overflow:hidden}.cr-fq button{position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:99px;border:0;background:rgb(0 0 0/.6);color:#fff;font-size:12px;cursor:pointer}
 .lnk{background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit}
 .cr-met{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.cr-rt td{vertical-align:middle}.cr-rt td.rn{white-space:normal!important;min-width:150px;max-width:260px}.cr-rt td:first-child b{font-size:13.5px}.cr-rt td.num{white-space:nowrap;font-size:13px}.cr-rt .cr-st{white-space:nowrap;display:inline-block}.cr-st.nada{color:var(--muted)}
+.cr-rt td{vertical-align:middle}.cr-tarde{color:var(--bad,#c0392b)}.cr-rt td.rn{white-space:normal!important;min-width:150px;max-width:260px}.cr-rt td:first-child b{font-size:13.5px}.cr-rt td.num{white-space:nowrap;font-size:13px}.cr-rt .cr-st{white-space:nowrap;display:inline-block}.cr-st.nada{color:var(--muted)}
 @media (max-width:760px){.cr-rt thead{display:none}.cr-rt,.cr-rt tbody{display:block}
 .cr-rt tr{display:grid;grid-template-columns:1fr auto;grid-template-areas:"n s" "p p" "r r" "d d" "b b";gap:3px 10px;padding:11px 2px;border-bottom:1px solid var(--line)}
 .cr-rt td{display:block;padding:0!important;border:0!important;text-align:left!important}.cr-rt td.rn{grid-area:n;max-width:none;min-width:0}.cr-rt td.rs{grid-area:s;align-self:start}
