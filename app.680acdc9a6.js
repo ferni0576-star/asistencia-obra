@@ -5459,7 +5459,10 @@ function vEditor(X){const{A,C}=X;const ini=(C&&C.inicio)||((window.ASIS_OBRA&&wi
    <section class="panel cr-box"><div class="cr-bh"><h3>Fechas por rubro</h3><span class="sub">Inicio y fin de cada rubro. El monto se reparte parejo entre esas fechas.</span></div>
    <div class="tw"><table class="cr-te"><thead><tr><th>Rubro</th><th class="n">Monto</th><th>Inicio</th><th>Fin</th><th></th></tr></thead><tbody>
    ${A.rubros.map(r=>{const c=C&&C.rubros[r.k];const T=c?c.tramos:[];const d=T.length?nd(Math.min(...T.map(t=>dn(t.d)))):'',h=T.length?nd(Math.max(...T.map(t=>dn(t.h)))):'';
-     return `<tr><td>${esc(r.nombre)}${T.length>1?`<div class="sub">${T.length} tramos del Excel · si cambiás las fechas se reparte parejo</div>`:''}</td><td class="n">${gs(r.tot)}</td><td><input type="date" data-crd="${esc(String(r.k))}" value="${d}"></td><td><input type="date" data-crh="${esc(String(r.k))}" value="${h}"></td><td>${T.length?`<button class="pry-q" data-cr="quitar" data-k="${esc(String(r.k))}" aria-label="Quitar fechas">✕</button>`:''}</td></tr>`}).join('')}
+     const RI=r.items||[];const conI=T.length>1&&T.length===RI.length;const ab=CR.edet===String(r.k);
+     const sub=T.length>1?`<div class="sub">${conI?`${T.length} ítems con fechas propias`:`${T.length} tramos del Excel`} · si cambiás el inicio o fin del rubro, se reparte parejo</div><button class="lnk cr-dbtn" data-cr="edet" data-k="${esc(String(r.k))}">${ab?'Ocultar ítems':conI?`Ver fechas de los ${T.length} ítems`:`Ver los ${T.length} tramos`}</button>`:'';
+     const det=ab&&T.length>1?T.map((t,i)=>{const it=conI?RI[i]:null;return `<tr class="cr-ir"><td class="rn">${it?`<span class="sub">${esc(it.n||'')}</span> ${esc(it.desc||'')}`:`Tramo ${i+1}`}</td><td class="n">${it?gs(it.cant*it.precio):''}</td><td><input type="date" data-cti="${esc(String(r.k))}|${i}" value="${t.d}"></td><td><input type="date" data-cth="${esc(String(r.k))}|${i}" value="${t.h}"></td><td></td></tr>`}).join(''):'';
+     return `<tr><td>${esc(r.nombre)}${sub}</td><td class="n">${gs(r.tot)}</td><td><input type="date" data-crd="${esc(String(r.k))}" value="${d}"></td><td><input type="date" data-crh="${esc(String(r.k))}" value="${h}"></td><td>${T.length?`<button class="pry-q" data-cr="quitar" data-k="${esc(String(r.k))}" aria-label="Quitar fechas">✕</button>`:''}</td></tr>${det}`}).join('')}
    </tbody></table></div></section>
    ${tiene?`<div class="bar" style="justify-content:space-between"><label class="btn" style="cursor:pointer">Importar Excel<input type="file" id="cr-file" accept=".xlsx,.xls,.xlsm" hidden></label>${CR.borr?`<span>¿Borrar todo el cronograma?</span><button class="btn" style="background:var(--bad);color:#fff" data-cr="borrarsi">Sí, borrar</button><button class="btn ghost" data-cr="borrarno">Cancelar</button>`:`<button class="btn ghost" data-cr="borrar">Borrar cronograma</button>`}</div>`:''}</div>`}
 function borrador(A,ini,sem){const D=sem*7;const n=A.rubros.length;const R={};const d0=dn(ini);
@@ -5515,6 +5518,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-cr]');if(!
   if(a==='mes'){CR.mes=t.dataset.v;return mount()}
   if(a==='metodo'){const C=JSON.parse(JSON.stringify(X.C));C.metodo=t.dataset.v;guardar(X,C);toast(t.dataset.v==='plata'?'El atraso se mide por plata':'El atraso se mide por el avance de cada rubro');return mount()}
   if(a==='rdet'){CR.det=CR.det===t.dataset.k?null:t.dataset.k;return mount()}
+  if(a==='edet'){CR.edet=CR.edet===t.dataset.k?null:t.dataset.k;return mount()}
   if(a==='rreal'){CR.rEd=t.dataset.k;return mount()}
   if(a==='notas-ab'){CR.notasAb=!CR.notasAb;return mount()}
   if(a==='dbx-on'){return window.DBX&&window.DBX.conectar()}
@@ -5553,6 +5557,9 @@ document.addEventListener('submit',async e=>{if(e.target.id!=='cr-nf')return;e.p
   if(CR.notaEd){const o=C.notas.find(x=>x.id===CR.notaEd);if(o){Object.assign(o,n);o.fotos=(o.fotos||[]).concat(nuevas)}}else C.notas.push({id:Date.now(),...n,fotos:nuevas});
   const ed=!!CR.notaEd;CR.notaEd=null;CR.fpend=[];guardar(X2,C);toast((ed?'Nota actualizada':'Nota publicada')+(nuevas.length?` con ${nuevas.length} foto${nuevas.length>1?'s':''}`:''));mount()});
 document.addEventListener('change',async e=>{if(!document.getElementById('crono-root'))return;const t=e.target;
+  if(t.dataset.cti!=null||t.dataset.cth!=null){const X=ctx();if(!X||!X.C)return;const[k,i]=(t.dataset.cti??t.dataset.cth).split('|');const C=JSON.parse(JSON.stringify(X.C));const tr=C.rubros[k]&&C.rubros[k].tramos[+i];if(!tr)return;
+    const row=t.closest('tr');const d=row.querySelector('[data-cti]').value,h=row.querySelector('[data-cth]').value;
+    if(d&&h){if(h<d)return toast('El fin tiene que ser después del inicio');tr.d=d;tr.h=h;guardar(X,C);toast('Fechas del ítem guardadas');mount()}return}
   if(t.dataset.crd!=null||t.dataset.crh!=null){const X=ctx();if(!X)return;const k=t.dataset.crd??t.dataset.crh;const C=JSON.parse(JSON.stringify(X.C||{inicio:null,origen:'manual',rubros:{}}));
     const row=t.closest('tr');const d=row.querySelector('[data-crd]').value,h=row.querySelector('[data-crh]').value;
     if(d&&h){if(h<d)return toast('El fin tiene que ser después del inicio');C.rubros[k]={tramos:[{d,h,p:1}]};C.origen=C.origen==='excel'?'excel':'manual';guardar(X,C);toast('Fechas guardadas')}return}
@@ -5639,7 +5646,9 @@ const css=document.createElement('style');css.textContent=`
 .cr-st.mal{background:var(--bad-bg);color:var(--bad)}.cr-st.ok,.cr-st.bien{background:var(--ok-bg);color:var(--ok)}.cr-st.sf{background:var(--warn-bg);color:var(--warn)}
 .cr-opc{display:grid;grid-template-columns:1fr 1fr;gap:12px}.cr-op{padding:14px;display:flex;flex-direction:column;gap:8px}.cr-op .btn{align-self:flex-start}
 .cr-bf{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}.cr-bf label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
-.cr-bf input,.cr-te input{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit}
+.cr-bf input,.cr-te input{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit}.cr-te td:first-child{white-space:normal;min-width:200px}.cr-te .cr-ir input{font-size:13px;padding:4px 6px}
+@media (max-width:760px){.cr-te thead{display:none}.cr-te,.cr-te tbody{display:block}.cr-te tr{display:grid;grid-template-columns:1fr 1fr auto;gap:6px 8px;padding:10px 0;border-bottom:1px solid var(--line)}.cr-te td{padding:0!important;border:0!important;min-width:0!important}.cr-te td:first-child{grid-column:1/-1}.cr-te td.n{grid-column:1/-1;text-align:left}.cr-te input{width:100%;min-width:0;box-sizing:border-box}
+.cr-te tr.cr-ir{background:var(--chip);border-radius:10px;margin:6px 0 6px 12px;padding:10px 12px;border:0}.cr-te tr.cr-ir td{background:none!important}.cr-te tr.cr-ir td.n{font-size:12.5px;color:var(--muted)}}
 @media (max-width:899px){.cr-sem{grid-template-columns:1fr 1fr}.cr-opc{grid-template-columns:1fr}.cr-gr{grid-template-columns:1fr 84px}.cr-gl{grid-column:1/-1;grid-row:2}}
 `;document.head.appendChild(css);
 })();
