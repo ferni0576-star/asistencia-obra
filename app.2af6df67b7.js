@@ -221,6 +221,7 @@ function backendNube(sb){
       /* avance real (borrador): solo la dirección; el cliente, el aprobador y el equipo no lo leen */
       if(!window.CLI&&!window.COL&&l.length){try{const r=ok(await sb.from('avance_real').select('contratista_id,cant,fecha').eq('obra_id',oid));const m=Object.fromEntries(r.map(x=>[x.contratista_id,x]));l.forEach(c=>{const x=m[c.id];if(x)c.real={cant:x.cant||{},fecha:x.fecha||''}})}catch(e){console.error(e)}}
       return l},
+    async realHist(cid){return ok(await sb.from('avance_real_hist').select('semana,cant,guardado').eq('contratista_id',cid).order('semana',{ascending:false}).limit(30))},
     async saveReal(c){ok(await sb.from('avance_real').upsert({contratista_id:c.id,obra_id:c.obra_id,cant:(c.real&&c.real.cant)||{},fecha:(c.real&&c.real.fecha)||null,actualizado:new Date().toISOString()}))},
     async delContratista(id){ok(await sb.from('contratistas').delete().eq('id',id))},
     async proyectos(){return ok(await sb.from('proyectos').select('id,datos,actualizado').order('actualizado',{ascending:false})).map(r=>({...r.datos,id:r.id}))},
@@ -1041,7 +1042,7 @@ window.ASIS_OBRA=()=>obraAct();
 window.PRYB={list:()=>DB.proyectos(),save:p=>DB.saveProyecto(p),del:id=>DB.delProyecto(id),arch:{save:a=>DB.saveArchPry(a),get:id=>DB.archPry(id),del:id=>DB.delArchPry(id)},doc:{subir:(pa,f)=>DB.docSubir(pa,f),url:(pa,n)=>DB.docUrl(pa,n),borrar:pa=>DB.docBorrar(pa)}};
 window.GDB={list:oid=>DB.gastos(oid),save:g=>DB.saveGasto(g),del:id=>DB.delGasto(id),des:{list:oid=>DB.desembolsos(oid),save:g=>DB.saveDesembolso(g),del:id=>DB.delDesembolso(id)},subir:(pa,f)=>NUBE?DB.archSubir('gastos',pa,f):DB.docSubir('g_'+pa,f),url:pa=>NUBE?DB.archUrl('gastos',pa):DB.docUrl('g_'+pa),borrarArch:pa=>NUBE?DB.archBorrar('gastos',pa):DB.docBorrar('g_'+pa)};
 const SEMILLA_PRY=[];
-window.CDB={list:oid=>DB.contratistas(oid),save:c=>DB.saveContratista(c),del:id=>DB.delContratista(id),saveReal:c=>DB.saveReal(c)};
+window.CDB={list:oid=>DB.contratistas(oid),save:c=>DB.saveContratista(c),del:id=>DB.delContratista(id),saveReal:c=>DB.saveReal(c),hist:cid=>DB.realHist?DB.realHist(cid):Promise.resolve([])};
 window.PDB={get:oid=>DB.presupuesto(oid),save:p=>DB.savePresupuesto(p)};
 window.MDB={list:oid=>DB.pedidos(oid),save:p=>DB.savePedido(p),del:id=>DB.delPedido(id)};
 window.PVB={list:oid=>DB.proveedores(oid),save:v=>DB.saveProveedor(v),del:id=>DB.delProveedor(id)};
@@ -1778,16 +1779,25 @@ function calcReal(cant){const R=resumen();const L=[];let tot=0,ce=0,re=0,sin=0;
     L.push({it,c,has,r,e,d,over:r>it.cant+1e-9,bajo:has&&r<c-1e-9})}
   return{R,L,tot,ce,re,sin}}
 function datosReal(c){return conD(c,()=>{const K=calcReal((c.real&&c.real.cant)||{});return{hay:!!(c.real&&Object.keys(c.real.cant||{}).length),fecha:(c.real&&c.real.fecha)||'',av:K.tot?K.re/K.tot:0,sin:K.sin}})}
+/* copias semanales del avance real: cuánto se produjo desde el viernes elegido */
+const vieDe=d=>addD(d,(5-parse(d).getDay()+7)%7);
+function cargarHist(){if(S.rhCid===D.id)return;S.rhCid=D.id;S.rh=null;S.rhSel=null;
+  window.CDB.hist(D.id).then(l=>{if(S.rhCid!==D.id)return;S.rh=l||[];const va=vieDe(hoy);const p=S.rh.find(x=>x.semana<va);S.rhSel=p?p.semana:null;if(S.tab==='real')render()}).catch(()=>{S.rh=[]})}
+function histE(it,cant,sem){const ac=(D.certs||[]).filter(x=>(x.hasta||x.fecha||'')<=sem).reduce((t,x)=>t+(+((x.pres||{})[it.id])||0),0);
+  const has=cant[it.id]!=null&&cant[it.id]!=='';const r=has?Number(cant[it.id])||0:ac;return Math.max(ac,Math.min(r,it.cant))}
+function prodSemana(K){const h=(S.rh||[]).find(x=>x.semana===S.rhSel);if(!h)return null;const P={};let tot=0;
+  for(const x of K.L){const d=x.e-histE(x.it,h.cant||{},h.semana);if(Math.abs(d)>1e-9){P[x.it.id]=d;tot+=d*x.it.pu}}return{P,tot,h}}
 function vReal(){
   if(S.rb==null){S.rb={...((D.real&&D.real.cant)||{})};S.rraw={};S.rf=(D.real&&D.real.fecha)||hoy;S.rdirty=false}
-  const K=calcReal(S.rb);const ult=K.R.ult;const q=(S.buscar||'').toLowerCase();
+  cargarHist();
+  const K=calcReal(S.rb);const PS=prodSemana(K);const ult=K.R.ult;const q=(S.buscar||'').toLowerCase();
   const rows=[];let lastR=null,lastS=null;const over=K.L.filter(x=>x.over),bajo=K.L.filter(x=>x.bajo);
   for(const x of K.L){const it=x.it;
     const visible=(q?(it.desc+' '+it.n+' '+it.rubro).toLowerCase().includes(q):true)&&(S.soloAvance?it.pu>0:true);if(!visible)continue;
     if(it.rubro!==lastR){rows.push(`<tr class="rubro"><td colspan="9">${esc(it.rubro)}</td></tr>`);lastR=it.rubro;lastS=null}
     if(it.sector&&it.sector!==lastS){rows.push(`<tr class="sector"><td></td><td colspan="8">${esc(it.sector)}</td></tr>`);lastS=it.sector}
     const val=S.rraw[it.id]!=null?S.rraw[it.id]:(x.has?qf(x.r):'');
-    rows.push(`<tr class="${x.over?'over':''} ${x.d>1e-9?'has':''}"><td class="num">${esc(it.n)}</td><td class="desc">${esc(it.desc)}${x.bajo?`<div class="sub" style="color:var(--warn)">Menos de lo ya certificado (${qf(x.c)})</div>`:''}</td><td>${esc(it.unidad)}</td>
+    rows.push(`<tr class="${x.over?'over':''} ${x.d>1e-9?'has':''}"><td class="num">${esc(it.n)}</td><td class="desc">${esc(it.desc)}${PS&&PS.P[it.id]?`<div class="sub rh-d">${PS.P[it.id]>0?'+':''}${qf(PS.P[it.id])} ${esc(it.unidad)} desde el ${ddm(PS.h.semana)} · ${gs(PS.P[it.id]*it.pu)} Gs</div>`:''}${x.bajo?`<div class="sub" style="color:var(--warn)">Menos de lo ya certificado (${qf(x.c)})</div>`:''}</td><td>${esc(it.unidad)}</td>
       <td class="n">${qf(it.cant)}</td><td class="n">${qf(x.c)||'0'}</td>
       <td class="n pres"><input type="text" inputmode="decimal" autocomplete="off" id="r-${it.id}" data-rid="${it.id}" value="${esc(val)}" placeholder="${esc(qf(x.c)||'0')}" aria-label="Avance real ${esc(it.desc)}"></td>
       <td class="n">${it.cant?pct(x.e/it.cant):''}</td><td class="n">${x.d>1e-9?qf(x.d):''}</td><td class="n">${x.d>1e-9?gs(x.d*it.pu):''}</td></tr>`)}
@@ -1798,7 +1808,12 @@ function vReal(){
     <div class="kpi"><small>Certificado</small><b>${mill(K.ce)}</b><em>${pct(K.tot?K.ce/K.tot:0)} del contrato · ${ult} certificado${ult===1?'':'s'}</em></div>
     <div class="kpi"><small>Avance real</small><b>${mill(K.re)}</b><em>${pct(K.tot?K.re/K.tot:0)} del contrato${D.real&&D.real.fecha?' · medido al '+ddm(D.real.fecha):''}</em></div>
     <div class="kpi"><small>Hecho sin certificar</small><b>${mill(K.sin)}</b><em>${K.sin>1?'Se puede certificar más adelante':'Nada pendiente'}</em></div>
+    ${PS?`<div class="kpi"><small>Producido desde el ${ddm(PS.h.semana)}</small><b>${mill(PS.tot)}</b><em>${gs(PS.tot)} Gs · comparado con la copia de ese viernes</em></div>`:''}
   </div>
+  ${(S.rh||[]).length?`<div class="panel rh"><label>Copias semanales<select id="rh-sel">${S.rh.map(x=>`<option value="${x.semana}" ${x.semana===S.rhSel?'selected':''}>${ddm(x.semana)}${x.semana===vieDe(hoy)?' (esta semana)':''}</option>`).join('')}</select></label>
+    <span class="sub">Cada vez que guardás, queda una copia de esa semana. Elegí un viernes para ver cuánto se hizo desde entonces y verlo ítem por ítem.</span>
+    ${S.rhVer?`<div class="rh-l">${(()=>{const h=S.rh.find(x=>x.semana===S.rhSel);if(!h)return'';const L=D.items.filter(it=>h.cant&&h.cant[it.id]!=null);return L.length?L.map(it=>`<div><b>${esc(it.n)}</b> ${esc(it.desc.slice(0,60))} <span class="num">${qf(h.cant[it.id])} ${esc(it.unidad)}</span></div>`).join(''):'<span class="sub">Esa copia no tiene ítems cargados.</span>'})()}</div>`:''}
+    <div class="bar"><button class="btn sm ghost" data-cact="rhver">${S.rhVer?'Ocultar la copia':'Ver lo que decía ese viernes'}</button></div></div>`:''}
   <div class="hint amarillo">En <b>Real a la fecha</b> escribí cuánto hay hecho <b>en total</b> de cada ítem. Si lo dejás vacío, se toma lo certificado. El cronograma y el resumen de la obra miden el atraso con este avance.</div>
   <div class="panel form" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))"><label>Medido al<input type="date" id="r-fecha" value="${esc(S.rf||hoy)}"></label></div>
   <div class="bar">
@@ -1910,6 +1925,7 @@ async function alCliente(it,quitar){const o=OBX();let P;try{P=await window.PDB.g
     Object.assign(y,{desc:it.desc,unidad:it.unidad,cant:+it.cant||0,mo:Math.round((+it.pu||0)*m/ix),mat:Math.round((+it.cli.mat||0)/cant*m/ix)})}
   try{await window.PDB.save(P)}catch(e){toast('No se pudo guardar el presupuesto del cliente');return false}
   if(window.PRES&&window.PRES.invalidar)window.PRES.invalidar();return true}
+document.addEventListener('change',e=>{if(e.target.id!=='rh-sel')return;S.rhSel=e.target.value;render()});
 document.addEventListener('input',e=>{const fm=e.target.form;if(!fm||(fm.id!=='f-adic'&&fm.id!=='f-aded'))return;if(e.target.name==='margen')e.target.dataset.tocado='1';prevCli()});
 document.addEventListener('change',e=>{const fm=e.target.form;if(fm&&(fm.id==='f-adic'||fm.id==='f-aded')&&e.target.name==='alcli')prevCli()});
 function vAdicionales(){
@@ -2130,7 +2146,8 @@ document.addEventListener('click',async e=>{
   if(a==='emitir'){const ult=D.certs.length?D.certs[D.certs.length-1].n:0;const pres={};for(const[k,v]of Object.entries(S.borrador))if(Number(v))pres[k]=Number(v);
     D.certs.push({n:ult+1,fecha:hoy,desde:S.per,hasta:addDay(S.per,6),pres});S.borrador={};S.raw={};S.per=null;S.cert=ult+1;guardar();apbPedir(D,ult+1);render();return toast(`Certificado N°${ult+1} emitido`)}
   if(a==='rdescartar'){S.rb=null;return render()}
-  if(a==='rguardar'){t.disabled=true;guardarReal().then(okk=>{render();if(okk)toast('Avance real guardado')});return}
+  if(a==='rguardar'){t.disabled=true;guardarReal().then(okk=>{S.rhCid=null;render();if(okk)toast('Avance real guardado · copia de la semana actualizada')});return}
+  if(a==='rhver'){S.rhVer=!S.rhVer;return render()}
   if(a==='rpasar'){t.disabled=true;(async()=>{if(S.rdirty&&!(await guardarReal()))return render();
     const K=calcReal(S.rb||{});const pres={};K.L.forEach(x=>{if(x.d>1e-9)pres[x.it.id]=Math.round(x.d*1e6)/1e6});
     if(!Object.keys(pres).length){render();return toast('No hay avance sin certificar')}
@@ -3430,6 +3447,7 @@ const css=document.createElement('style');css.textContent=`
 .m-rits{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px}
 .m-rb{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:99px;padding:5px 11px;font:500 13px inherit;cursor:pointer;text-align:left}
 .m-rb:hover{border-color:var(--accent)}.m-rb.fuerte{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+.rh{padding:12px 14px;display:flex;flex-direction:column;gap:8px}.rh label{max-width:320px}.rh-l{display:flex;flex-direction:column;gap:4px;font-size:13px;border-top:1px dashed var(--line);padding-top:8px}.rh-l .num{float:right}.rh-d{color:var(--ok)!important;font-weight:600}
 .ad-cli{grid-column:1/-1;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;min-width:0}.ad-cli legend{font-weight:700;padding:0 6px}.ad-cli .wide{grid-column:1/-1}
 .ad-chk{display:flex!important;flex-direction:row!important;align-items:center;gap:8px;text-transform:none!important;letter-spacing:0!important}.ad-chk input{width:auto!important}
 .md-grp td{background:var(--chip,rgba(127,127,127,.12));font-weight:700;font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;padding:8px 12px!important}
