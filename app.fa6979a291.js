@@ -4481,7 +4481,7 @@ function sitCrono(A){const d=RS.D&&RS.D.doc;const C=d&&d.cronograma;if(!A||!C||!
 function curvaSVG(C,tot,big,pl){
   if(!C||C.length<2||!tot)return `<div class="rs-vacio">Todavía no hay certificados para dibujar la evolución.</div>`;
   const W=big?720:520,H=big?300:190,L=34,Rr=12,T=12,B=26;const hoyS=new Date().toISOString().slice(0,10);
-  const t0=Math.min(new Date(C[0].f).getTime(),pl?new Date(pl.ini).getTime():Infinity),t1=Math.max(new Date(C[C.length-1].f).getTime(),t0+864e5,pl?new Date(big?pl.fin:hoyS).getTime():0);
+  const t0=new Date(C[0].f.slice(0,8)+'01').getTime(),t1=Math.max(new Date(C[C.length-1].f).getTime(),t0+864e5,pl?new Date(big?pl.fin:hoyS).getTime():0);
   const PS=[];if(pl){for(let k=0;k<=60;k++){const f=new Date(t0+(t1-t0)*k/60).toISOString().slice(0,10);PS.push({f,v:pl.f(f)})}}
   const X=f=>L+(new Date(f).getTime()-t0)/(t1-t0)*(W-L-Rr),Y=v=>T+(1-Math.min(1,v/tot))*(H-T-B);
   const maxP=Math.max(...C.map(p=>Math.max(p.ej,p.ce)),...PS.map(p=>p.v))/tot;const paso=[0.01,0.02,0.05,0.1,0.2,0.25].find(x=>x*4>=maxP*1.08)||0.25;const top=Math.min(1,paso*Math.max(1,Math.ceil(maxP*1.08/paso)));const Yp=v=>T+(1-Math.min(top,v/tot)/top)*(H-T-B);
@@ -4502,7 +4502,7 @@ function curvaGrande(C,tot,pl,modo){
   const ms=f=>new Date(f+'T12:00:00').getTime(),iso=t=>new Date(t).toISOString().slice(0,10),D=864e5;const hoyS=iso(Date.now());
   const W=Math.max(340,Math.min(1100,(window.innerWidth||1000)-56)),chico=W<640,H=chico?360:460,L=chico?40:48,Rr=chico?92:120,T=16,B=chico?44:50;
   const P=f=>pl?pl.f(f):null;
-  let a0=ms(C[0].f);if(pl){for(let t=ms(pl.ini);t<a0;t+=7*D){if(P(iso(t))>tot*0.005){a0=t;break}}}a0-=7*D;
+  let a0=ms(C[0].f.slice(0,8)+'01');
   const fin=pl?Math.max(ms(pl.fin),ms(C[C.length-1].f)):ms(C[C.length-1].f)+28*D;
   let a1=modo==='todo'?fin:Math.min(fin,Math.max(ms(hoyS),ms(C[C.length-1].f))+28*D);if(a1-a0<21*D)a1=a0+21*D;
   const X=t=>L+(t-a0)/(a1-a0)*(W-L-Rr);
@@ -5477,7 +5477,7 @@ function vRReal(RL,C){if(!CR.rEd||window.CLI)return '';const x=RL.find(z=>String
    <div class="form" style="padding:0"><label>Empezó el<input type="date" id="cr-ri" value="${m.ini||x.ri||''}"></label><label>Terminó el<input type="date" id="cr-rf" value="${m.fin||(x.rf&&!m.fin?x.rf:'')}"></label></div>
    <p class="sub">Plan: ${fdm(nd(x.pi))} → ${fdm(nd(x.pf))}${x.est!=='excl'?' · avance '+pct(x.real):''}</p>
    <div class="bar"><button type="button" class="btn primary" data-cr="rguardar">Guardar</button>${x.man?'<button type="button" class="btn ghost" data-cr="rauto">Fechas automáticas</button>':''}<button type="button" class="btn ghost" data-cr="rcerrar">Cancelar</button></div></div></div>`}
-function curvaSVG(A,C){const R=rango(A,C);const W=760,H=260,pl=58,pr=14,pt=14,pb=34;const tot=A.tot||1;
+function curvaSVG(A,C){const R0=rango(A,C);const i0=A.curva.length?dn(A.curva[0].f.slice(0,8)+'01'):R0.a;const R={a:Math.max(R0.a,i0),b:R0.b};const W=760,H=260,pl=58,pr=14,pt=14,pb=34;const tot=A.tot||1;
   const xs=x=>pl+(x-R.a)/((R.b-R.a)||1)*(W-pl-pr),ys=v=>pt+(1-v/tot)*(H-pt-pb);
   const pasos=[];for(let x=R.a;x<=R.b;x+=Math.max(1,Math.round((R.b-R.a)/120)))pasos.push(x);pasos.push(R.b);
   const LL=lluvias(C);const PA=planAj(A,C,LL);const conLl=LL.some(r=>r.p>0);
