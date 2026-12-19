@@ -4459,7 +4459,7 @@ function anillo(f1,f2,tam){const r1=44,r2=33,c1=2*Math.PI*r1,c2=2*Math.PI*r2;con
     ${f2!=null?`<circle cx="55" cy="55" r="${r2}" class="tr t2"/><circle cx="55" cy="55" r="${r2}" class="a2" stroke-dasharray="${c2*b} ${c2}" transform="rotate(-90 55 55)"/>`:''}
     <text x="55" y="${f2!=null?58:60}" text-anchor="middle" class="rv">${Math.round(a*100)}<tspan class="rp">%</tspan></text></svg>`}
 /* cronograma de la obra (si está cargado): línea estimada y situación */
-function planCrono(A){const d=RS.D&&RS.D.doc;const C=d&&d.cronograma;if(!A||!C||!window.CRONO||!window.CRONO.hay(C))return null;const s=window.CRONO.situacion(A,C);return{f:f=>window.CRONO.planFecha(A,C,f),ini:s.ini,fin:s.fin}}
+function planCrono(A){const d=RS.D&&RS.D.doc;const C=d&&d.cronograma;if(!A||!C||!window.CRONO||!window.CRONO.hay(C))return null;const s=window.CRONO.situacion(A,C);return{f:f=>window.CRONO.planFecha(A,C,f),ini:s.ini,fin:s.fin,sit:s}}
 /* tarjeta de inicio: cómo va la obra según el cronograma (lo primero que ve el cliente) */
 function cronoCard(A){const d=RS.D&&RS.D.doc;const C=d&&d.cronograma;if(!C||!window.CRONO||!window.CRONO.hay(C))return '';const s=window.CRONO.situacion(A,C);const t=A.tot||1;
   const est=Math.abs(s.atr)<=7?'ok':s.atr>0?'mal':'bien';const pp=Math.min(1,s.plan/t),pr=Math.min(1,s.ej/t);
@@ -4496,6 +4496,47 @@ function curvaSVG(C,tot,big,pl){
     ${pl&&!big?'':pl?`<line x1="${X(hoyS)}" x2="${X(hoyS)}" y1="${T}" y2="${H-B}" class="hy"/>`:''}
     ${C.map(p=>`<circle cx="${X(p.f).toFixed(1)}" cy="${Yp(p.ej).toFixed(1)}" r="${big?3.5:2.8}" class="p1"/>`).join('')}
     <line class="gu" x1="0" x2="0" y1="${T}" y2="${H-B}" style="display:none"/><circle class="gp" r="5" style="display:none"/>
+  </svg><div class="rs-tt" style="display:none"></div>`}
+function curvaS(C,tot,pl){
+  if(!pl)return curvaGrande(C,tot,pl,'todo');
+  if(!C||C.length<2||!tot)return `<div class="rs-vacio">Todavía no hay certificados para dibujar la evolución.</div>`;
+  const ms=f=>new Date(f+'T12:00:00').getTime(),iso=t=>new Date(t).toISOString().slice(0,10),D=864e5,P=f=>pl.f(f),hoyS=iso(Date.now()),th=ms(hoyS);
+  const W=Math.max(340,Math.min(1100,(window.innerWidth||1000)-56)),chico=W<640,H=chico?400:520,L=chico?46:62,Rr=chico?16:24,T=chico?40:46,B=chico?64:70;
+  const a0=ms(C[0].f.slice(0,8)+'01');const ult=C.filter(p=>ms(p.f)<=th).pop()||C[C.length-1];const EV=ult.ej,CE=ult.ce,PV=P(hoyS);
+  let pf=ms(pl.fin);{let t=ms(pl.ini);const lim=ms(pl.fin)+400*D;while(t<lim&&P(iso(t))<tot*0.999)t+=D;pf=Math.max(t,ms(pl.fin))}
+  let tEq=th;if(EV<PV){while(tEq>a0&&P(iso(tEq))>EV)tEq-=D}else{while(tEq<pf&&P(iso(tEq))<EV)tEq+=D}
+  const sp=pl.sit||{};const fe=Math.max(pf,sp.finProy?ms(sp.finProy):pf,EV<PV?pf+(th-tEq):pf);const ret=Math.round((fe-pf)/D);
+  const a1=fe+21*D;const X=t=>L+(t-a0)/(a1-a0)*(W-L-Rr);const top=tot*1.12;const Y=v=>T+(1-Math.min(top,v)/top)*(H-T-B);
+  const M=v=>{const m=v/1e6;return (m>=100?Math.round(m):m.toFixed(1).replace('.',','))+' M'};
+  let g='';const pasoM=[50,100,200,250,500,1000,2000,5000].map(x=>x*1e6).find(x=>top/x<=6)||1e10;
+  for(let v=0;v<=top;v+=pasoM){g+=`<line x1="${L}" x2="${W-Rr}" y1="${Y(v)}" y2="${Y(v)}" class="gr"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end" class="ax">${M(v)}</text>`}
+  {const d=new Date(a0);for(;d.getTime()<=a1;d.setMonth(d.getMonth()+1)){const x=X(d.getTime());g+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${H-B}" class="gv"/><text x="${x+4}" y="${H-B+16}" class="ax">${MESR[d.getMonth()]}${!chico&&(d.getMonth()===0||d.getTime()===a0)?' '+String(d.getFullYear()).slice(2):''}</text>`}}
+  const n=Math.max(40,Math.round((pf-a0)/D/3));let pv='';for(let k=0;k<=n;k++){const t=a0+(pf-a0)*k/n;pv+=`${k?'L':'M'}${X(t).toFixed(1)},${Y(P(iso(t))).toFixed(1)}`}
+  const vis=C.filter(p=>ms(p.f)<=th);const ev=vis.map((p,i)=>`${i?'L':'M'}${X(ms(p.f)).toFixed(1)},${Y(p.ej).toFixed(1)}`).join('');
+  let ce='';vis.forEach((p,i)=>{const x=X(ms(p.f)).toFixed(1),y=Y(p.ce).toFixed(1);ce+=i?`H${x}V${y}`:`M${x},${y}`});
+  let pr='';{const m=Math.max(20,Math.round((fe-th)/D/4));for(let k=0;k<=m;k++){const t=th+(fe-th)*k/m;const u=tEq+(t-th)/((fe-th)||1)*(pf-tEq);pr+=`${k?'L':'M'}${X(t).toFixed(1)},${Y(k?P(iso(u)):EV).toFixed(1)}`}}
+  const xh=X(th),xp=X(pf),xe=X(fe),yb=Y(tot);const pres=ve('presupuesto');
+  const lab=[{y:Y(PV),c:'s1',t:`Previsto a hoy  Gs ${M(PV)}`},{y:Y(EV),c:'s2',t:`Ejecutado  Gs ${M(EV)}`}];if(pres)lab.push({y:Y(CE),c:'s3',t:`Certificado  Gs ${M(CE)}`});
+  lab.sort((a,b)=>a.y-b.y);for(let i=1;i<lab.length;i++)if(lab[i].y-lab[i-1].y<16)lab[i].y=lab[i-1].y+16;
+  const dif=EV-PV;const yb2=H-B+(chico?36:40);
+  return `<svg viewBox="0 0 ${W} ${H}" class="rs-curva rs-cg rs-cs" data-curva='${JSON.stringify(C.map(p=>[p.f,p.ej/tot,p.ce/tot,P(p.f)/tot]))}' data-geo="${L},${Rr},${T},${B},${a0},${a1},${top/tot},${W},${H}" role="img" aria-label="Curva S: previsto, ejecutado y certificado">
+    ${g}
+    <line x1="${L}" x2="${xp}" y1="${yb}" y2="${yb}" class="bac"/><text x="${L+6}" y="${yb-7}" class="sbac">Presupuesto total · Gs ${M(tot)}</text>
+    ${[['s1',PV],['s2',EV]].concat(pres?[['s3',CE]]:[]).map(([c,v])=>`<line x1="${L}" x2="${xh}" y1="${Y(v)}" y2="${Y(v)}" class="gl ${c}"/>`).join('')}
+    <path d="${pv}" class="cs1"/>${pres?`<path d="${ce}" class="cs3"/>`:''}<path d="${pr}" class="cs2p"/><path d="${ev}" class="cs2"/>
+    <line x1="${xh}" x2="${xh}" y1="${T-18}" y2="${H-B}" class="hy"/><text x="${xh}" y="${T-24}" text-anchor="middle" class="hyt">HOY ${fdm(hoyS)}</text>
+    <circle cx="${xh}" cy="${Y(PV)}" r="5" class="d1"/><circle cx="${xh}" cy="${Y(EV)}" r="5.5" class="d2"/>${pres?`<circle cx="${xh}" cy="${Y(CE)}" r="5" class="d3"/>`:''}
+    ${(()=>{const fl=[['s1','Previsto a hoy',PV],['s2','Ejecutado',EV]].concat(pres?[['s3','Certificado',CE]]:[]);const bw=chico?178:236,lh=chico?17:21,bh=(fl.length+1)*lh+14;
+      let bx=xh-bw-18;if(bx<L+4)bx=L+4;const by=Math.max(T+30,Math.min(Y(PV),Y(EV))-bh-36);const ty=Math.min(Y(PV),Y(EV));
+      return `<line x1="${bx+bw}" y1="${by+bh}" x2="${xh}" y2="${ty}" class="gv2"/><rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="10" class="sbox"/>
+      ${fl.map(([c,t,v],i)=>`<circle cx="${bx+14}" cy="${by+12+lh*i+lh/2-4}" r="4" class="d${c.slice(1)}"/><text x="${bx+26}" y="${by+12+lh*i+lh/2}" class="sbt">${t}</text><text x="${bx+bw-12}" y="${by+12+lh*i+lh/2}" text-anchor="end" class="slab ${c}">Gs ${M(v)}</text>`).join('')}
+      <text x="${bx+12}" y="${by+12+lh*fl.length+lh/2}" class="sdif ${dif<0?'mal':'ok'}">${dif<0?'Por debajo del plan':'Por encima del plan'}</text><text x="${bx+bw-12}" y="${by+12+lh*fl.length+lh/2}" text-anchor="end" class="sdif ${dif<0?'mal':'ok'}">${dif<0?'−':'+'}Gs ${M(Math.abs(dif))}</text>`})()}
+    <circle cx="${xp}" cy="${yb}" r="5" class="d1"/><text x="${xp-8}" y="${yb-(ret>0?36:14)}" text-anchor="end" class="slab s1">Fin previsto ${fdm(iso(pf))}/${iso(pf).slice(2,4)}</text>
+    ${ret>0?`<circle cx="${xe}" cy="${yb}" r="5" class="d2"/><text x="${xe}" y="${yb-14}" text-anchor="end" class="slab s2">Fin estimado ${fdm(iso(fe))}/${iso(fe).slice(2,4)}</text>
+      <line x1="${xp}" x2="${xe}" y1="${yb2}" y2="${yb2}" class="arr" marker-start="url(#rsa)" marker-end="url(#rsa)"/><line x1="${xp}" x2="${xp}" y1="${yb}" y2="${yb2+6}" class="gv2"/><line x1="${xe}" x2="${xe}" y1="${yb}" y2="${yb2+6}" class="gv2"/><text x="${xe}" y="${yb2+16}" text-anchor="end" class="sret mal">Retraso final previsto según la curva: ${ret} días</text>`
+      :`<text x="${xp}" y="${yb2+4}" text-anchor="middle" class="sret ok">Al ritmo actual termina en fecha</text>`}
+    <defs><marker id="rsa" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrh"/></marker></defs>
+    <line class="gu" x1="0" x2="0" y1="${T}" y2="${H-B}" style="display:none"/><circle class="gp" r="6" style="display:none"/>
   </svg><div class="rs-tt" style="display:none"></div>`}
 function curvaGrande(C,tot,pl,modo){
   if(!C||C.length<2||!tot)return `<div class="rs-vacio">Todavía no hay certificados para dibujar la evolución.</div>`;
@@ -4549,10 +4590,10 @@ function ventana(){if(!RS.ver)return '';const D=RS.D,A=D.A;let t='',h='',ancho=f
     <div><span class="rs-sw a3"></span><div><b>Barras por rubro</b><p>Cada rubro del presupuesto (excavación, mampostería, techo…). La barra llena es lo hecho; la marca vertical es lo certificado. Tocá un rubro para ver ítem por ítem.</p></div></div>
     <div><span class="rs-sw a4">↗</span><div><b>Evolución</b><p>Cómo fue creciendo el avance semana a semana. Pasá el dedo o el mouse por la curva para ver cada fecha.</p></div></div>
     <p class="sub">Todo lo que ves es de solo lectura y se actualiza cada vez que se carga un certificado.</p></div>`}
-  else if(RS.ver==='curva'&&A){t='Curva de avance · previsto y ejecutado';ancho='xl';const C=A.curva;const md=RS.cz||'hoy';
-    const pl=planCrono(A);h=`${resCurva(A,pl)}<div class="rs-cbar"><div class="rs-leg">${pl?'<span><i class="k3"></i>Previsto (cronograma)</span>':''}<span><i class="k1"></i>Ejecutado en obra</span>${ve('presupuesto')?'<span><i class="k2"></i>Certificado al cliente</span>':''}${pl?'<span><i class="kg"></i>Adelanto</span><span><i class="kb"></i>Atraso</span>':''}</div>
-    <div class="rs-seg" role="group" aria-label="Período del gráfico"><button type="button" data-rcz="hoy" aria-pressed="${md==='hoy'}">Hasta hoy</button><button type="button" data-rcz="todo" aria-pressed="${md==='todo'}">Obra completa</button></div></div>
-    ${sitCrono(A)}<div class="rs-chart big">${curvaGrande(C,A.tot,pl,md)}</div><p class="sub rs-cnota">Pasá el dedo o el mouse por la curva para ver cada semana. La franja ${pl?'verde o roja es la diferencia entre lo previsto y lo ejecutado':'muestra el avance'}.</p>
+  else if(RS.ver==='curva'&&A){t='Curva de avance · previsto y ejecutado';ancho='xl';const C=A.curva;const md=RS.cz||'s';
+    const pl=planCrono(A);h=`${resCurva(A,pl)}<div class="rs-cbar">${md==='s'&&pl?`<div class="rs-leg"><span><i class="ks1"></i>Previsto (cronograma)</span><span><i class="ks2"></i>Ejecutado en obra</span>${ve('presupuesto')?'<span><i class="ks3"></i>Certificado al cliente</span>':''}<span><i class="ks2p"></i>Proyección al ritmo actual</span></div>`:`<div class="rs-leg">${pl?'<span><i class="k3"></i>Previsto (cronograma)</span>':''}<span><i class="k1"></i>Ejecutado en obra</span>${ve('presupuesto')?'<span><i class="k2"></i>Certificado al cliente</span>':''}${pl?'<span><i class="kg"></i>Adelanto</span><span><i class="kb"></i>Atraso</span>':''}</div>`}
+    <div class="rs-seg" role="group" aria-label="Tipo de gráfico">${pl?`<button type="button" data-rcz="s" aria-pressed="${md==='s'}">Curva S · obra completa</button>`:''}<button type="button" data-rcz="hoy" aria-pressed="${md==='hoy'}">Detalle hasta hoy</button>${pl?'':`<button type="button" data-rcz="todo" aria-pressed="${md==='todo'}">Obra completa</button>`}</div></div>
+    ${sitCrono(A)}<div class="rs-chart big">${md==='s'&&pl?curvaS(C,A.tot,pl):curvaGrande(C,A.tot,pl,md==='s'?'todo':md)}</div><p class="sub rs-cnota">Pasá el dedo o el mouse por la curva para ver cada semana. ${md==='s'&&pl?'La línea punteada verde muestra cómo terminaría la obra si sigue al ritmo actual.':pl?'La franja verde o roja es la diferencia entre lo previsto y lo ejecutado.':''}</p>
     <div class="tw"><table><thead><tr><th>Semana al</th>${pl?'<th class="n">Previsto</th>':''}<th class="n">Ejecutado</th>${pl?'<th class="n">Diferencia</th>':''}<th class="n">En la semana</th>${ve('presupuesto')?'<th class="n">Certificado</th>':''}</tr></thead><tbody>
     ${C.slice().reverse().map((p,i,a)=>{const prev=a[i+1];const q=pl?pl.f(p.f):0;const df=(p.ej-q)/A.tot*100;return `<tr><td>${fdia(p.f)}</td>${pl?`<td class="n">${pct(q/A.tot)}</td>`:''}<td class="n"><b>${pct(p.ej/A.tot)}</b></td>${pl?`<td class="n ${df<-0.05?'neg':df>0.05?'pos':''}">${df>=0?'+':'−'}${Math.abs(df).toFixed(1).replace('.',',')} pts</td>`:''}<td class="n">${prev?'+'+pct((p.ej-prev.ej)/A.tot):'—'}</td>${ve('presupuesto')?`<td class="n">${pct(p.ce/A.tot)}</td>`:''}</tr>`}).join('')}</tbody></table></div>`}
   else if(RS.ver==='avance'&&A){const C=RS.D.doc&&RS.D.doc.cronograma;if(!C||!window.CRONO||!window.CRONO.hay(C)){RS.ver='rubros';return ventana()}
@@ -4848,6 +4889,16 @@ const css=document.createElement('style');css.textContent=`
 .rs-cg .l1{stroke-width:3.5}.rs-cg .l3,.rs-cg .l3p{fill:none;stroke:var(--muted);stroke-width:2.5}.rs-cg .l3{stroke-dasharray:7 5}
 .rs-cg .hyt{font-size:12px;fill:var(--bad);font-weight:600;font-family:var(--f-body,inherit)}.rs-cg .et{font-size:13px;font-weight:700;font-family:var(--f-body,inherit)}.rs-cg .e1{fill:var(--k1)}.rs-cg .e2{fill:var(--k2)}.rs-cg .e3{fill:var(--muted)}
 .rs-cnota{margin:4px 0 10px}td.pos{color:var(--ok,#3fae6a)}td.neg{color:var(--bad)}
+.rs-cs{--s1:#4f8ff7;--s2:#3fb66b;--s3:#ef6a5a}
+.rs-cs .cs1{fill:none;stroke:var(--s1);stroke-width:3.5;stroke-linecap:round}.rs-cs .cs2{fill:none;stroke:var(--s2);stroke-width:4;stroke-linejoin:round;stroke-linecap:round}.rs-cs .cs2p{fill:none;stroke:var(--s2);stroke-width:2.5;stroke-dasharray:8 6;opacity:.85}.rs-cs .cs3{fill:none;stroke:var(--s3);stroke-width:2.5}
+.rs-cs .d1{fill:var(--s1);stroke:var(--panel);stroke-width:2}.rs-cs .d2{fill:var(--s2);stroke:var(--panel);stroke-width:2}.rs-cs .d3{fill:var(--s3);stroke:var(--panel);stroke-width:2}
+.rs-cs .gl{stroke-width:1;stroke-dasharray:2 3;opacity:.7}.rs-cs .gl.s1{stroke:var(--s1)}.rs-cs .gl.s2{stroke:var(--s2)}.rs-cs .gl.s3{stroke:var(--s3)}
+.rs-cs .slab{font-size:13px;font-weight:700;font-family:var(--f-body,inherit)}.rs-cs .s1{fill:var(--s1)}.rs-cs .s2{fill:var(--s2)}.rs-cs .s3{fill:var(--s3)}
+.rs-cs .bac{stroke:var(--muted);stroke-width:1.2;stroke-dasharray:5 4}.rs-cs .sbac{font-size:13px;fill:var(--ink);font-weight:600;font-family:var(--f-body,inherit)}
+.rs-cs .sdif{font-size:13px;font-weight:700;font-family:var(--f-body,inherit)}.rs-cs .sdif.mal,.rs-cs .sret.mal{fill:var(--bad)}.rs-cs .sdif.ok,.rs-cs .sret.ok{fill:var(--s2)}.rs-cs .sret{font-size:13px;font-weight:700;font-family:var(--f-body,inherit)}
+.rs-cs .sbox{fill:var(--panel);stroke:var(--line);stroke-width:1}.rs-cs .sbt{font-size:12px;fill:var(--muted);font-family:var(--f-body,inherit)}.rs-cs .arr{stroke:var(--bad);stroke-width:1.5}.rs-cs .arrh{fill:var(--bad)}.rs-cs .gv2{stroke:var(--muted);stroke-width:1;stroke-dasharray:2 3}.rs-cs .hyt{font-size:12px}
+.rs-leg i.ks1,.rs-leg i.ks2,.rs-leg i.ks3,.rs-leg i.ks2p{width:18px;height:4px;border-radius:2px;display:inline-block}.rs-leg i.ks1{background:#4f8ff7}.rs-leg i.ks2{background:#3fb66b}.rs-leg i.ks3{background:#ef6a5a}.rs-leg i.ks2p{background:repeating-linear-gradient(90deg,#3fb66b 0 5px,transparent 5px 8px)}
+@media(max-width:640px){.rs-cs .slab,.rs-cs .sdif,.rs-cs .sret,.rs-cs .sbac{font-size:11px}}
 @keyframes rsf{from{opacity:0}}@keyframes rsw{from{opacity:0;transform:translate(-50%,-46%)}}
 body.rs-modal{overflow:hidden}
 .rs-wh{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}.rs-wh b{font-size:18px}
